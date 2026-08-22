@@ -10,6 +10,7 @@ render the same canvas.
 ## Guides
 
 - [Complete feature guide and screenshots](Features)
+- [Installation, runtime packages, and releases](Installation-and-Releases)
 - [Keyboard and mouse controls](Keyboard-and-Mouse)
 - [Architecture, synchronization, persistence, and security](Architecture-and-State)
 
@@ -18,6 +19,9 @@ render the same canvas.
 - Restarting the daemon reconnects to terminals owned by the independent local
   terminal host. Restarting the terminal host or operating system still ends
   those processes; application-specific recovery remains manual.
+- A single server can restart without Redis: the daemon recreates its missing
+  session from the durable workspace. Configure a fixed session name if the
+  browser URL must remain stable across that recovery.
 - Plain HTTP/WebSocket is intended only for trusted local networks. Use a TLS
   reverse proxy and appropriate access controls on untrusted networks.
 - Image paste currently targets local daemon terminals. Remote SSH image
