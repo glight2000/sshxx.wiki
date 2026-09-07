@@ -71,6 +71,12 @@ daemon startup.
 
 ## Pages, canvas navigation, and search
 
+Right-click a page tab and choose **Delete page** to remove it after
+confirmation. This closes its terminals and removes its components for every
+viewer; unsaved edits are lost, but files on disk are not deleted. File browsers
+attached to a closed terminal also close. The last page cannot be deleted.
+Viewers currently on the removed page switch to a remaining page.
+
 Every page owns an independent set of terminals, notes, file windows, and custom
 components. Window geometry, content, and relationships are page-aware and
 persisted by the daemon. A viewer's active page and pan/zoom for each page stay
@@ -84,21 +90,87 @@ navigation, and Enter. Choosing a result switches only the current viewer to the
 target page and centers the selected window. Search queries and page switching
 are not synchronized.
 
+Desktop shortcuts open pages by pager order (`Ctrl+1…9`, `Ctrl+0` for page 10),
+move to adjacent pages (`Ctrl+Left/Right`), jump to first/last (`Ctrl+Up/Down`),
+and open/focus search (`Ctrl+Space`). **Settings → Keyboard shortcuts** supports
+rebinding, disabling, and restoring defaults for this browser only. See
+[Keyboard and mouse controls](Keyboard-and-Mouse#desktop-workspace-shortcuts)
+for input priority and browser/system shortcut limitations.
+
 Canvas navigation uses left-drag on empty space for a local selection marquee,
 right-drag on empty space for pan, unconditional middle-button pan, and a faster
 `Ctrl` + wheel zoom that suppresses browser zoom. Marquee selection is distinct
 from component focus: membership updates continuously with the marquee, and
 focusing a window, clicking empty canvas, or pressing Escape clears the
 selection. Dragging any selected window moves the selected group with one common
-offset, while right-button pan leaves the selection unchanged. Plain wheel input
-is routed to the hovered terminal, note, menu, file tree, directory grid, or
-editor. Pan and zoom are disabled while a component is full-screen; clicking its
-visible outside margin exits full-screen.
+offset, while right-button pan leaves the selection unchanged.
+
+Scroll input follows **component focus**, not pointer hover. With a focused
+component, both a mouse wheel and two-finger trackpad scrolling operate that
+component, even when the pointer is over blank canvas or another window. File
+explorers use the actively edited or last-clicked pane and retain both scroll
+axes; otherwise they default to the preview pane. Without component focus, a
+mouse wheel zooms the canvas and two-finger trackpad scrolling pans it. Scroll
+input does not change focus or chain into browser-page scrolling. Ctrl + wheel
+(including browser-reported trackpad pinch) remains forced canvas zoom. Pan and
+zoom are disabled while a component is full-screen; clicking its visible outside
+margin exits full-screen.
+
+Settings → **Scroll input device** offers Auto, Mouse wheel, and Trackpad. The
+[standard WheelEvent API](https://developer.mozilla.org/en-US/docs/Web/API/WheelEvent)
+does not identify the physical input device. Auto therefore estimates from delta
+units, size, and horizontal movement, keeping one classification throughout a
+gesture. Precision wheels and some touchpad drivers can be misidentified; choose
+an explicit mode on those devices. This preference stays in browser-local
+storage and never changes another viewer's behavior. Menus and dialogs retain
+their own scrolling. Events originating inside a cross-origin custom iframe do
+not reach the parent client and remain controlled by the embedded page; the
+client cannot remotely scroll that page from outside its iframe.
 
 A browser-local setting exchanges the left and right blank-canvas drag roles for
 users who prefer left-button panning. It does not alter component controls,
 middle-button panning, or the stationary right-click action menu. A right-button
 selection drag suppresses that menu for the completed gesture.
+
+On phones, a collapsible **Pages and components** list provides all-page
+navigation. Choosing a component closes the list and opens an edge-to-edge
+detail page with a **Back** button returning to its originating list or canvas.
+The component's own titlebar controls are hidden inside the detail page.
+Terminal pages show an adaptive, selectable text view above a multiline input
+box. Hold text to copy; Enter adds an input line and **Send ↵** submits the text
+followed by Enter to the foreground program. Selection temporarily freezes the
+text display, not output reception; **Latest** resumes following updates. The
+page tracks the visible viewport when the phone keyboard opens. In the overview,
+one-finger pan and two-finger zoom work even over windows, and tapping a window
+opens its detail page. These are separate touch controls, not changes to desktop
+mouse behavior. The same terminal parser and component instances remain mounted.
+No lock, shared geometry change or PTY resize is introduced. On desktop, Escape
+clears focus as well as selection.
+
+The text view reads the existing buffer, not a separately archived chat log. It
+wraps text locally and follows the terminal's chosen theme and background
+override, including its ANSI palette, selection colors and basic text styles.
+Indexed 256-color and truecolor output are supported. Images and fixed-column
+application layouts are not reproduced. Cleared/overwritten content cannot be
+reconstructed, and alternate-screen applications replace their current screen
+rather than accumulate fake history. Extraction is bounded to 2,000 rows, 128K
+UTF-16 units and 128K scanned cells, at most once per 250ms while dirty.
+Truncation is indicated. Adjacent styled characters are merged, with at most
+1,024 colored/styled ranges (2,049 total text spans). Excess older styling falls
+back to the terminal's default text color, with a notice; the text itself
+retains the same limits. Selection, reading earlier output, and background tabs
+pause projection only; returning to Latest refreshes from the current buffer.
+Input is limited to 16K UTF-16 units. Leaving the detail page releases its
+snapshot, draft, subscriptions and timers; none is persisted or sent to other
+viewers. Only explicitly submitted input affects the shared PTY.
+
+Tap an association icon to open the target's phone detail page. Hold it to see
+the full name and explicit **Open component** / **Remove association** actions;
+dragging the strip scrolls it without navigating. A note's **+** opens a target
+list, following the existing same-page rules and excluding existing links.
+Dismiss the list to cancel. Association changes remain shared and persisted;
+menus and navigation remain local. Real-device selection and keyboard behavior
+still need broader validation across phone browsers.
 
 Dragging a single window or selected group over a non-active page in the bottom
 pager highlights only the page currently under the pointer. The moving windows
@@ -130,12 +202,17 @@ All canvas window types use the same title and surface-color workflow.
 Double-click a title to edit it in place; Enter or an outside click saves, while
 Escape cancels. A title-bar click focuses the component, while an actual drag
 moves it without changing focus. Titles are no longer duplicated in appearance
-menus. Each background picker provides 24 low-luminance neutral and chromatic
-presets whose contrast against the primary text color is at least 10:1, plus a
-custom color input. A terminal's first swatch restores its theme background, so
-it does not need a separate enable/disable control. Saved titles and backgrounds
-are shared with the session and persisted in the daemon workspace; title-edit
-focus itself remains viewer-local.
+menus. The yellow title-bar control minimizes or restores a window for every
+viewer. A minimized window keeps its width and saved expanded height, displays
+only its title bar at exactly one background-grid unit high, and cannot be
+resized or opened full-screen until restored. This state is synchronized and
+daemon-persisted; temporary full-screen remains viewer-local. Each background
+picker provides 24 low-luminance neutral and chromatic presets whose contrast
+against the primary text color is at least 10:1, plus a custom color input. A
+terminal's first swatch restores its theme background, so it does not need a
+separate enable/disable control. Saved titles and backgrounds are shared with
+the session and persisted in the daemon workspace; title-edit focus itself
+remains viewer-local.
 
 ## Custom HTML, JavaScript, and URL components
 
@@ -154,15 +231,38 @@ Custom source or URL, content type, content/preview mode, title, background,
 page, and geometry are synchronized and persisted in the daemon workspace. A
 mode change is reflected by every viewer; each viewer entering preview rebuilds
 its own iframe at least once. The editor cursor and running iframe remain
-browser-local. Preview uses a sandboxed, opaque-origin iframe: scripts, forms,
-media, downloads, and CORS-permitted API calls are available, while access to
-the sshxx parent document, same-origin storage, top-level navigation, nested
-frames, objects, referrer data, and browser device permissions is not granted.
-URL mode rejects the viewer's own origin before loading; the server's anti-frame
-headers and client embedding guard provide a second recursion boundary. A target
-site can still refuse embedding with `X-Frame-Options` or `frame-ancestors`, and
-sites requiring same-origin cookies or storage may not work in the opaque
-sandbox.
+browser-local. Pointer movement from an HTML/JavaScript preview is bridged into
+the normal page-aware live cursor. A click is deliberately never replayed in
+another browser; other viewers on that page instead see the transient message
+`自定义组件不同步点击事件` at the corresponding component position. A remote URL
+remains cross-origin and cannot be instrumented by sshxx; it participates only
+if that page explicitly emits the documented `sshxx-custom-pointer-v1`
+`postMessage` shape itself. Preview uses a sandboxed, opaque-origin iframe:
+scripts, forms, media, downloads, and CORS-permitted API calls are available,
+while access to the sshxx parent document, same-origin storage, top-level
+navigation, nested frames, objects, referrer data, and browser device
+permissions is not granted. URL mode rejects the viewer's own origin before
+loading; the server's anti-frame headers and client embedding guard provide a
+second recursion boundary. A target site can still refuse embedding with
+`X-Frame-Options` or `frame-ancestors`, and sites requiring same-origin cookies
+or storage may not work in the opaque sandbox.
+
+An HTML/JavaScript preview may explicitly navigate the shared component from a
+user action:
+
+```html
+<button onclick="window.sshxx.setUrl('https://example.test/next')">
+  Open next view
+</button>
+```
+
+The parent validates an absolute HTTP(S) URL, rejects recursive sshxx origins,
+switches the component to URL preview, and sends the normal shared component
+update. Every viewer then loads the new URL, and the daemon persists it with the
+workspace. A cross-origin URL page cannot be inspected automatically; a page
+that intentionally integrates with sshxx may instead send
+`{ type: "sshxx-custom-set-url-v1", url: "https://…" }` to its parent. Normal
+iframe navigation without one of these explicit requests remains browser-local.
 
 This is intentionally client-side rendering. Every viewer that opens preview
 runs the component independently, and switching back to preview runs it again.
@@ -326,13 +426,13 @@ design.
 
 ## Feature and state summary
 
-| Capability                              | Durable at daemon      | Shared with session                  | Viewer-local only                |
-| --------------------------------------- | ---------------------- | ------------------------------------ | -------------------------------- |
-| Pages and canvas window content/layout  | Yes                    | Yes                                  | Active page, viewport, selection |
-| Terminal process                        | Until host/OS restart  | Stream/input                         | Focus and selection              |
-| Note paragraphs and relationships       | Yes                    | Character-level updates              | Undo stack and active editor     |
-| File tree/editor navigation and content | Yes                    | Yes                                  | Menus, hover, undo, full-screen  |
-| SSH profiles                            | Encrypted file         | Metadata; writer mutation            | Password prompt input            |
-| User preferences                        | No                     | No                                   | Browser `localStorage`           |
-| Online users and editing ownership      | No                     | Transient                            | Hover/overflow menu              |
-| Uploaded images                         | Temporary daemon cache | Encrypted transfer and inserted path | Drag/paste UI state              |
+| Capability                                                        | Durable at daemon      | Shared with session                  | Viewer-local only                |
+| ----------------------------------------------------------------- | ---------------------- | ------------------------------------ | -------------------------------- |
+| Pages and canvas window content/layout, including minimized state | Yes                    | Yes                                  | Active page, viewport, selection |
+| Terminal process                                                  | Until host/OS restart  | Stream/input                         | Focus and selection              |
+| Note paragraphs and relationships                                 | Yes                    | Character-level updates              | Undo stack and active editor     |
+| File tree/editor navigation and content                           | Yes                    | Yes                                  | Menus, hover, undo, full-screen  |
+| SSH profiles                                                      | Encrypted file         | Metadata; writer mutation            | Password prompt input            |
+| User preferences                                                  | No                     | No                                   | Browser `localStorage`           |
+| Online users and editing ownership                                | No                     | Transient                            | Hover/overflow menu              |
+| Uploaded images                                                   | Temporary daemon cache | Encrypted transfer and inserted path | Drag/paste UI state              |

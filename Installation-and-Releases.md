@@ -343,6 +343,14 @@ Each release contains:
 - `SHA256SUMS` covering every downloadable asset.
 - GitHub artifact attestations for the release assets and checksum manifest.
 
+The version in an archive name is the suite Release version, not a promise that
+every bundled executable changed. Client, server, daemon, and terminal-host
+report independent implementation versions and may legitimately differ inside
+one archive. This keeps an unchanged terminal-host stable across ordinary Web,
+client, server, daemon, packaging, and documentation releases. Compatibility is
+determined by versioned protocols rather than equality of component version
+strings.
+
 Runtime targets are Linux x64/arm64, macOS Intel/Apple Silicon, and Windows x64.
 Desktop bundles are produced for Linux x64, macOS Intel/Apple Silicon, and
 Windows x64.
@@ -350,17 +358,47 @@ Windows x64.
 Release checksums and GitHub attestations provide build provenance and integrity
 checks, but do not replace trusted platform code signing.
 
+## v0.12.0 upgrade notes
+
+| Module                  | Version | Changes                                                                                                                       |
+| ----------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Suite / Runtime archive | 0.12.0  | Release bundle and updated manuals                                                                                            |
+| Web / Tauri client      | 0.12.0  | Phone navigation and terminal reader, local shortcuts, output/paste recovery, bounded history cleanup, and page repaint fixes |
+| Daemon                  | 0.11.1  | Retained-output gap recovery and progress diagnostics                                                                         |
+| Server                  | 0.11.1  | Compatible output-gap recovery and subscription diagnostics                                                                   |
+| Terminal host           | 0.10.1  | Connection/subscription cleanup, cancelled terminal-creation cleanup, and output progress diagnostics                         |
+| Internal core           | 0.11.1  | Additive output-recovery protocol fields                                                                                      |
+
+Experimental Electron and Godot clients remain at 0.1.0 and are not part of the
+standard release build matrix.
+
+Upgrade daemon and server together to repair gaps older than the retained output
+range; a Web-only update cannot fix an upstream sequence gap. Compatible running
+terminal hosts remain attached across a daemon update. Installing the new host
+binary does not activate its fixes in an already running host: schedule the
+[host upgrade procedure](Architecture-and-State.md#terminal-host-lifecycle-and-upgrades)
+after finishing or saving tasks, because restarting it disconnects every hosted
+process. The new daemon/server recovery protocol also works with the previous
+compatible host, so its restart can be deferred. No recovery action promises an
+exact TUI screen snapshot after old output has been discarded.
+
+The phone terminal reader is a local presentation/input surface, not a shared
+PTY resize. Page switches retain mounted components and output subscriptions;
+the larger multi-client endurance-test expansion remains deferred.
+
 ## Maintainer release flow
 
 `.github/workflows/release.yaml` is tag-driven and uses this sequence:
 
-1. Confirm the four module versions are identical and all normal validation has
-   passed on `main`.
+1. Update `release.json` for the suite tag. Independently bump only the client,
+   server, daemon, terminal-host, or internal core packages that actually
+   changed, then run the version-boundary tests and all normal validation on
+   `main`.
 2. Create and push an annotated SemVer tag matching that version:
 
    ```shell
-   git tag -a v0.10.0 -m "sshxx v0.10.0"
-   git push origin v0.10.0
+   git tag -a vX.Y.Z -m "sshxx vX.Y.Z"
+   git push origin vX.Y.Z
    ```
 
 3. The workflow validates the tag, creates a draft Release, builds every runtime
